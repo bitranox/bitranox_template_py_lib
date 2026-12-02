@@ -71,9 +71,9 @@ Platform Adapter (__init__conf__.py)     <- static package metadata
 
 **Data Flow:**
 1. A console script or `python -m` invocation calls `cli.main()`.
-2. `main()` reads the traceback preference off `argv`, publishes it to
-   `lib_cli_exit_tools.config`, and hands the click group to
-   `lib_cli_exit_tools.run_cli()`.
+2. `main()` turns tracebacks on in `lib_cli_exit_tools.config` for the run and hands the click
+   group to `lib_cli_exit_tools.run_cli()`; the root group's callback then records the
+   `--traceback/--no-traceback` flag as click parsed it.
 3. Each command delegates to a behavior helper (`emit_greeting`, `raise_intentional_failure`)
    or to `__init__conf__.print_info()`.
 4. `run_cli()` translates the outcome into an exit code: 0 on plain success, whatever the
@@ -114,7 +114,7 @@ Framework-free helpers that other modules import instead of duplicating literals
 **Purpose:** Structural type for any object exposing `write(str) -> object`. `flush` is
 optional and duck-typed at runtime.
 
-**Location:** src/bitranox_template_py_lib/behaviors.py:29
+**Location:** src/bitranox_template_py_lib/behaviors.py:28
 
 ---
 
@@ -122,7 +122,7 @@ optional and duck-typed at runtime.
 
 **Purpose:** Single source of the greeting text (`"Hello World"`) shared by the CLI and tests.
 
-**Location:** src/bitranox_template_py_lib/behaviors.py:39
+**Location:** src/bitranox_template_py_lib/behaviors.py:38
 
 ---
 
@@ -136,7 +136,7 @@ the stream supports it.
 
 **Output:** None (writes to the stream).
 
-**Location:** src/bitranox_template_py_lib/behaviors.py:62
+**Location:** src/bitranox_template_py_lib/behaviors.py:61
 
 **Example:**
 ```python
@@ -157,7 +157,7 @@ failure and traceback handling.
 
 **Raises:** `RuntimeError` unconditionally.
 
-**Location:** src/bitranox_template_py_lib/behaviors.py:92
+**Location:** src/bitranox_template_py_lib/behaviors.py:91
 
 ---
 
@@ -166,7 +166,7 @@ failure and traceback handling.
 **Purpose:** Explicit placeholder callable for tools that expect a module-level `main` while
 the domain is still stubbed. Performs no work.
 
-**Location:** src/bitranox_template_py_lib/behaviors.py:113
+**Location:** src/bitranox_template_py_lib/behaviors.py:112
 
 ---
 
@@ -183,16 +183,17 @@ Wires the behavior helpers into a rich-click interface.
 Declared with `slots=True`, so assigning an attribute the class does not define raises
 instead of silently attaching it to the shared context object.
 
-**Location:** src/bitranox_template_py_lib/cli.py:58
+**Location:** src/bitranox_template_py_lib/cli.py:56
 
 ---
 
 #### Command group: `cli`
 
 **Purpose:** Root group carrying the global `--traceback/--no-traceback` flag and the
-`--version` option. With no subcommand and a default flag value it prints help.
+`--version` option. Its callback records the flag as click parsed it in `CliContext` and in
+`lib_cli_exit_tools.config`. With no subcommand it prints help, with or without the flag.
 
-**Location:** src/bitranox_template_py_lib/cli.py:88
+**Location:** src/bitranox_template_py_lib/cli.py:87
 
 ---
 
@@ -200,7 +201,7 @@ instead of silently attaching it to the shared context object.
 
 **Purpose:** Print resolved package metadata via `__init__conf__.print_info()`.
 
-**Location:** src/bitranox_template_py_lib/cli.py:124
+**Location:** src/bitranox_template_py_lib/cli.py:120
 
 ---
 
@@ -208,7 +209,7 @@ instead of silently attaching it to the shared context object.
 
 **Purpose:** Demonstrate the success path by emitting the canonical greeting.
 
-**Location:** src/bitranox_template_py_lib/cli.py:130
+**Location:** src/bitranox_template_py_lib/cli.py:126
 
 ---
 
@@ -216,23 +217,24 @@ instead of silently attaching it to the shared context object.
 
 **Purpose:** Demonstrate error handling by calling `raise_intentional_failure()`.
 
-**Location:** src/bitranox_template_py_lib/cli.py:136
+**Location:** src/bitranox_template_py_lib/cli.py:132
 
 ---
 
 #### `main(argv: Sequence[str] | None = None) -> int`
 
-**Purpose:** Entry point for console scripts and `python -m`. Publishes the traceback
-preference read off `argv` to `lib_cli_exit_tools.config`, then runs the command group
-through `lib_cli_exit_tools.run_cli()`, which installs signal handlers, renders any
-escaping exception to stderr, and translates the outcome into an exit code.
+**Purpose:** Entry point for console scripts and `python -m`. Turns tracebacks on in
+`lib_cli_exit_tools.config` for the run (the root callback then sets the parsed flag), runs
+the command group through `lib_cli_exit_tools.run_cli()`, which installs signal handlers,
+renders any escaping exception to stderr, and translates the outcome into an exit code, and
+restores the configuration afterwards.
 
 **Input:** `argv` (optional) - argument sequence; `None` uses `sys.argv[1:]`.
 
 **Output:** Exit code (0 on plain success, the command's own `ctx.exit()` code, 130 on
 Ctrl-C, an errno-derived code on an escaping exception).
 
-**Location:** src/bitranox_template_py_lib/cli.py:142
+**Location:** src/bitranox_template_py_lib/cli.py:138
 
 ---
 
@@ -282,9 +284,13 @@ return code.
 3. Anything else is mapped through errno / platform conventions, defaulting to 1.
 
 **Traceback handling:**
-- `main()` inspects `argv` for `--no-traceback` before Click parses it, so the preference is
-  already in force for failures raised during parsing, and publishes it to
-  `lib_cli_exit_tools.config` for the duration of the run.
+- Click's own parse decides the flag: the root group's callback writes it to
+  `lib_cli_exit_tools.config`, so the last of `--traceback`/`--no-traceback` wins and a
+  `--no-traceback` that click reads as an option's value is not a flag. `main()` turns
+  tracebacks on for the run and restores the configuration afterwards, so an error raised
+  before the callback runs shows a traceback. A usage error click raises while parsing
+  (unknown command or option) is printed as click's message with exit code 2, never a
+  traceback.
 - `run_cli` then renders either a full rich traceback or a single red one-line summary to
   stderr, depending on that toggle.
 

@@ -25,16 +25,14 @@ Note:
 
 from __future__ import annotations
 
-import sys
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import lib_cli_exit_tools
 import rich_click as click
-from click.core import ParameterSource
 
 from . import __init__conf__
-from .behaviors import emit_greeting, noop_main, raise_intentional_failure
+from .behaviors import emit_greeting, raise_intentional_failure
 from .typed_click import option, version_option
 
 if TYPE_CHECKING:
@@ -89,12 +87,13 @@ class CliContext:
 def cli(ctx: click.Context, *, traceback: bool) -> None:
     """Root command storing global flags.
 
-    When invoked without a subcommand, displays help unless --traceback
-    is explicitly provided (for backward compatibility).
+    Records the ``--traceback/--no-traceback`` flag as click parsed it (the last one given wins)
+    in the typed context object and in ``lib_cli_exit_tools.config``, which renders the error when
+    a command fails. Invoked without a subcommand it prints help, with or without the flag.
 
     Args:
         ctx: Click context object for the command group.
-        traceback: Whether to show full Python traceback on errors.
+        traceback: Whether to show full Python traceback on errors, as click parsed it.
 
     Examples:
         >>> from click.testing import CliRunner
@@ -106,19 +105,16 @@ def cli(ctx: click.Context, *, traceback: bool) -> None:
         True
 
     """
-    # Store traceback preference in typed context object
     ctx.ensure_object(CliContext)
     ctx.obj.traceback = traceback
+    # click's parse decides, so an option value spelled "--no-traceback" is not a flag and
+    # "--no-traceback --traceback" shows the traceback. main() restores the configuration after
+    # the run; until this callback runs its default (traceback on) applies.
+    lib_cli_exit_tools.config.traceback = traceback
+    lib_cli_exit_tools.config.traceback_force_color = traceback
 
-    # Show help if no subcommand and no explicit option
     if ctx.invoked_subcommand is None:
-        source = ctx.get_parameter_source("traceback")
-        if source not in (ParameterSource.DEFAULT, None):
-            # Traceback was explicitly set, run default behavior
-            noop_main()
-        else:
-            # No subcommand and default traceback value, show help
-            click.echo(ctx.get_help())
+        click.echo(ctx.get_help())
 
 
 @cli.command("info", context_settings=CLICK_CONTEXT_SETTINGS)
@@ -149,6 +145,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     whatever it passed to ``ctx.exit()``, so "ran fine, answer is no" stays
     distinguishable from success.
 
+    Tracebacks are on until the root group's callback records the
+    ``--traceback/--no-traceback`` flag as click parsed it; the configuration
+    is restored when the run ends.
+
     Args:
         argv: Optional sequence of CLI arguments. None uses sys.argv.
 
@@ -161,18 +161,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         0
 
     """
-    argv_list = list(argv) if argv is not None else sys.argv[1:]
-
-    # The flag is read off argv before Click parses it, because the traceback
-    # preference has to be in force for failures raised during parsing too.
-    show_traceback = "--no-traceback" not in argv_list
-
-    with lib_cli_exit_tools.config_overrides(
-        traceback=show_traceback,
-        traceback_force_color=show_traceback,
-    ):
+    with lib_cli_exit_tools.config_overrides(traceback=True, traceback_force_color=True):
         return lib_cli_exit_tools.run_cli(
             cli,
-            argv=argv_list,
+            argv=argv,
             prog_name=__init__conf__.shell_command,
         )

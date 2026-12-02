@@ -9,49 +9,29 @@ import rich_click as click
 
 from bitranox_template_py_lib import __init__conf__
 from bitranox_template_py_lib import cli as cli_mod
+from bitranox_template_py_lib.typed_click import option
 
 if TYPE_CHECKING:
     from click.testing import CliRunner, Result
 
 
 @pytest.mark.os_agnostic
-def test_when_cli_runs_without_arguments_help_is_printed(
-    monkeypatch: pytest.MonkeyPatch,
-    cli_runner: CliRunner,
-) -> None:
+def test_when_cli_runs_without_arguments_help_is_printed(cli_runner: CliRunner) -> None:
     """When CLI runs without arguments, help should be displayed."""
-    calls: list[str] = []
-
-    def remember() -> None:
-        calls.append("called")
-
-    monkeypatch.setattr(cli_mod, "noop_main", remember)
-
     result = cli_runner.invoke(cli_mod.cli, [])
 
     assert result.exit_code == 0
     assert "Usage:" in result.output
-    assert calls == []
 
 
 @pytest.mark.os_agnostic
-def test_when_traceback_is_requested_without_command_the_domain_runs(
-    monkeypatch: pytest.MonkeyPatch,
-    cli_runner: CliRunner,
-) -> None:
-    """When --traceback is provided without command, noop_main should run."""
-    calls: list[str] = []
+@pytest.mark.parametrize("flag", ["--traceback", "--no-traceback"])
+def test_a_traceback_flag_without_a_command_prints_help(flag: str, capsys: pytest.CaptureFixture[str]) -> None:
+    """An explicit traceback flag with no command prints help like a bare call, exit 0."""
+    exit_code = cli_mod.main([flag])
 
-    def remember() -> None:
-        calls.append("called")
-
-    monkeypatch.setattr(cli_mod, "noop_main", remember)
-
-    result = cli_runner.invoke(cli_mod.cli, ["--traceback"])
-
-    assert result.exit_code == 0
-    assert calls == ["called"]
-    assert "Usage:" not in result.output
+    assert exit_code == 0
+    assert "Usage:" in capsys.readouterr().out
 
 
 @pytest.mark.os_agnostic
@@ -77,6 +57,51 @@ def test_no_traceback_flag_suppresses_traceback(capsys: pytest.CaptureFixture[st
     output = captured.out + captured.err
     assert "RuntimeError: I should fail" in output
     assert "Traceback" not in output
+
+
+@pytest.mark.os_agnostic
+@pytest.mark.parametrize(
+    ("flags", "shows_traceback"),
+    [(("--no-traceback", "--traceback"), True), (("--traceback", "--no-traceback"), False)],
+)
+def test_the_last_traceback_flag_decides_as_click_parses_it(
+    flags: tuple[str, ...],
+    shows_traceback: bool,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Of --traceback and --no-traceback the last one wins, as click parses it."""
+    exit_code = cli_mod.main([*flags, "fail"])
+
+    assert exit_code != 0
+    captured = capsys.readouterr()
+    output = captured.out + captured.err
+    assert ("Traceback" in output) is shows_traceback
+    assert "I should fail" in output
+
+
+@pytest.fixture
+def labelled_fail(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Register a test-only ``labelled-fail`` command that takes a ``--label`` value and fails."""
+
+    @click.command("labelled-fail")
+    @option("--label", required=True)
+    def labelled_fail_command(label: str) -> None:
+        raise RuntimeError(f"failed with label {label}")
+
+    monkeypatch.setitem(cli_mod.cli.commands, "labelled-fail", labelled_fail_command)
+
+
+@pytest.mark.os_agnostic
+@pytest.mark.usefixtures("labelled_fail")
+def test_an_option_value_spelled_no_traceback_keeps_the_traceback(capsys: pytest.CaptureFixture[str]) -> None:
+    """A '--no-traceback' token click reads as an option's value does not turn tracebacks off."""
+    exit_code = cli_mod.main(["labelled-fail", "--label", "--no-traceback"])
+
+    assert exit_code != 0
+    captured = capsys.readouterr()
+    output = captured.out + captured.err
+    assert "failed with label --no-traceback" in output
+    assert "Traceback" in output
 
 
 @pytest.mark.os_agnostic

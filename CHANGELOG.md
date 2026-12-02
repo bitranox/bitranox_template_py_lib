@@ -14,6 +14,13 @@ the [Keep a Changelog](https://keepachangelog.com/) format.
 
 ### Fixed
 
+- The CLI decides the traceback from the `--traceback/--no-traceback` flag as click parses it, the
+  last one winning. `main()` used to scan the raw arguments for `--no-traceback`, so
+  `--no-traceback --traceback fail` hid the traceback and an option value spelled
+  `--no-traceback` turned it off.
+- `bitranox_template_py_lib --traceback` (or `--no-traceback`) without a command prints help and
+  exits 0, like a bare call. It used to run `noop_main()` and print nothing; `noop_main` stays in
+  the public API.
 - `notebooks/Quickstart.ipynb` installs the checkout it runs in, so CI's "Execute notebooks" job
   tests the commit under test. It used to install `git+https://github.com/...` every time, which is
   the pushed default branch, so a pull request's notebook run tested the code already there.
