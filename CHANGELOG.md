@@ -7,6 +7,10 @@ the [Keep a Changelog](https://keepachangelog.com/) format.
 
 ### Docs
 
+- The `new-public-python-library` skill: making an EXISTING private package public
+  (`references/existing-private-repo.md`): what the sdist ships, scanning the tree and the history,
+  dropping private history, the pending Trusted Publisher for the first upload, and hosts with a uv
+  cooldown.
 - The `new-public-python-library` skill: the library-usage example now parses as Python
   (`import your_package as lib`).
 - The `new-public-python-library` skill: what the wheel ships, and the wheel `exclude` that keeps a
