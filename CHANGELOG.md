@@ -7,6 +7,8 @@ the [Keep a Changelog](https://keepachangelog.com/) format.
 
 ### Docs
 
+- The `new-public-python-library` skill: corrections and additions from field reports, matching its twin in the
+  bitranox-skills marketplace (12.12.0). Plugin 2.0.10.
 - The `new-public-python-library` skill: making an EXISTING private package public
   (`references/existing-private-repo.md`): what the sdist ships, scanning the tree and the history,
   dropping private history, the pending Trusted Publisher for the first upload, and hosts with a uv
