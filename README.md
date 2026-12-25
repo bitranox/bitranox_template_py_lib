@@ -11,6 +11,7 @@
 [![codecov](https://codecov.io/gh/bitranox/bitranox_template_py_lib/graph/badge.svg?token=UFBaUDIgRk)](https://codecov.io/gh/bitranox/bitranox_template_py_lib)
 [![Maintainability](https://qlty.sh/badges/041ba2c1-37d6-40bb-85a0-ec5a8a0aca0c/maintainability.svg)](https://qlty.sh/gh/bitranox/projects/bitranox_template_py_lib)
 [![security: bandit](https://img.shields.io/badge/security-bandit-yellow.svg)](https://github.com/PyCQA/bandit)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue.svg)](https://deepwiki.com/bitranox/bitranox_template_py_lib)
 
 A scaffold for backward-compatible (Python 3.10+) libraries that ship a registered CLI command,
 with a rich-click entry point, strict typing, and a full test-and-release pipeline already wired.
@@ -116,3 +117,7 @@ See [docs/usage.md](docs/usage.md) for the full command and API reference.
 - [Our stance on AI](ai-stance.md)
 - [AI transparency](ai-transparency.md)
 - [License](LICENSE)
+
+Explore the code: [architecture diagram](https://gitdiagram.com/bitranox/bitranox_template_py_lib) (GitDiagram),
+[ask questions about it](https://deepwiki.com/bitranox/bitranox_template_py_lib) (DeepWiki). Both are made by AI of third
+parties and may contain errors.
